@@ -10,8 +10,10 @@ import quopri
 import re
 from datetime import datetime
 from email import message_from_file
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import List, NamedTuple, Tuple
+from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
 
@@ -53,8 +55,9 @@ def parse_eml(filepath: str) -> Tuple[str, List[EtfProPosition]]:
 
     # Extract report date from email Date header
     date_str = msg.get('Date', '')
-    # Parse date from format like: "Sun, 9 Nov 2025 15:39:04 -0500 (EST)"
-    dt = datetime.strptime(date_str.split(',')[1].strip().split(' -')[0], "%d %b %Y %H:%M:%S")
+    # RFC 2822 date, e.g. "Sun, 9 Nov 2025 15:39:04 -0500 (EST)" or a "+0000 (UTC)"
+    # resend; normalize to Eastern so the report date matches Hedgeye's calendar.
+    dt = parsedate_to_datetime(date_str).astimezone(ZoneInfo("America/New_York"))
     report_date = dt.strftime("%Y-%m-%d")
 
     # Get HTML body
@@ -66,7 +69,12 @@ def parse_eml(filepath: str) -> Tuple[str, List[EtfProPosition]]:
                 if payload:
                     html_body = payload.decode('utf-8', errors='ignore')
                     break
-    
+    elif msg.get_content_type() == "text/html":
+        # Single-part HTML (seen once: the 2026-10-05 UTC-stamped resend)
+        payload = msg.get_payload(decode=True)
+        if payload:
+            html_body = payload.decode('utf-8', errors='ignore')
+
     if not html_body:
         raise ValueError("No HTML body found in email")
 
