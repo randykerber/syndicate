@@ -31,6 +31,7 @@ OVERRIDES: dict[str, str] = {
     "AAAU": "etf", "PHYS": "etf", "SRUUF": "fund", "MTBA": "etf", "VFLO": "etf",
     "BUXX": "etf", "CLOX": "etf", "CLOZ": "etf", "ADDS": "etf", "HBIT": "etf",
     "DBMF": "etf", "MSOS": "etf", "EYLD": "etf", "FYLD": "etf", "GVAL": "etf",
+    "BNDD": "etf", "ZROZ": "etf", "BTAL": "etf", "HTEC": "etf",
 }  # fmt: skip
 
 

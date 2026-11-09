@@ -112,16 +112,28 @@ def render(
             canon(r["ticker"], (latest_a10 or {}).get("published_at"))
             for r in (latest_a10 or {}).get("roster", [])
         }
-        held = {h.ticker: h for h in holdings if h.asset_class in ("etf", "fund")}
+        # Book membership is checked against every holding, not just those classed
+        # etf/fund: a misread Fidelity description must not make a held ETF "not held".
+        held_any = {h.ticker: h for h in holdings}
+        held = {t: h for t, h in held_any.items() if h.asset_class in ("etf", "fund")}
+        book_set = ps_set | ep_now["long"] | ep_now["short"] | a10_set
+        misclassed = sorted(t for t in set(held_any) & book_set if t not in held)
         L.append("## Holdings vs the books\n\n")
         if meta:
             L.append(
                 f"_Fidelity: {meta.get('fidelity')} · IBKR: {meta.get('ibkr') or 'none'}_\n\n"
             )
-        in_ps = sorted(set(held) & ps_set)
-        in_ep_short = sorted(set(held) & ep_now["short"])
+        in_ps = sorted(set(held_any) & ps_set)
+        in_ep_short = sorted(set(held_any) & ep_now["short"])
         not_in_any = sorted(set(held) - ps_set - ep_now["long"] - a10_set)
-        ps_not_held = sorted(ps_set - set(held))
+        ps_not_held = sorted(ps_set - set(held_any))
+        if misclassed:
+            L.append(
+                f"- **Held, in an ETF book, but classed "
+                f"{'/'.join(sorted({held_any[t].asset_class for t in misclassed}))}** "
+                f"({len(misclassed)}): {', '.join(misclassed)} — add to "
+                f"`holdings.OVERRIDES`\n"
+            )
         L.append(
             f"- Held ETFs in the PS/EP long book ({len(in_ps)}): {', '.join(in_ps) or '—'}\n"
         )
