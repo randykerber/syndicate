@@ -23,7 +23,7 @@ from mailroom.paths import DIGEST_RUNS, GEN, STATE, VAULT_MAIL
 CASE_PAGE = VAULT_MAIL / "AI Digest.md"
 STORIES = GEN / "AI Digest stories.md"
 DIGESTS = GEN / "digests"
-STATE_FILE = STATE / "digest.json"
+STATE_FILE = STATE / "ai-digest.json"
 SKIP_BOXES = {"Trash", "Deleted Messages", "[Gmail]/Trash", "[Gmail]/Spam"}
 DEST = ("iCloud", "Media/GenAI")
 FILE_FROM = {"INBOX", "Junk", "[Gmail]/Spam"}
@@ -88,13 +88,13 @@ def collect(since: str | None = None) -> Path:
 FRONT = """---
 part-of: Mail System
 kind: derived/terminal
-generator: mailroom digest publish
+generator: mailroom ai-digest publish
 run: {run}
 built_at: {built}
 ---
 
 > [!derived] DERIVED — do not edit #derived
-> Written by Claude from the newsletters in run `{run}` (`~/d/mail/digest/runs/`); published by `mailroom digest publish`. Settings: [[AI Digest]].
+> Written by Claude from the newsletters in run `{run}` (`~/d/mail/ai-digest/runs/`); published by `mailroom ai-digest publish`. Settings: [[AI Digest]].
 
 """
 

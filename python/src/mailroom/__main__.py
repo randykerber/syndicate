@@ -3,9 +3,9 @@
 Run from ~/gh/randykerber/syndicate/python:
     uv run python -m mailroom check
     uv run python -m mailroom teardown [--yes]
-    uv run python -m mailroom digest collect [--since YYYY-MM-DD]
-    uv run python -m mailroom digest publish <run-folder>
-    uv run python -m mailroom digest file <run-folder> [--yes]
+    uv run python -m mailroom ai-digest collect [--since YYYY-MM-DD]
+    uv run python -m mailroom ai-digest publish <run-folder>
+    uv run python -m mailroom ai-digest file <run-folder> [--yes]
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import argparse
 import json
 from pathlib import Path
 
-from mailroom import digest, inventory
+from mailroom import ai_digest as digest, inventory
 from mailroom.paths import DIGEST_RUNS
 
 
@@ -29,7 +29,7 @@ def main() -> None:
     sub.add_parser("check")
     td = sub.add_parser("teardown")
     td.add_argument("--yes", action="store_true")
-    dg = sub.add_parser("digest")
+    dg = sub.add_parser("ai-digest")
     dsub = dg.add_subparsers(dest="step", required=True)
     c = dsub.add_parser("collect")
     c.add_argument("--since")

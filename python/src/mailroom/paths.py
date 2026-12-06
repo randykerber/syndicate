@@ -18,7 +18,7 @@ CACHE = DATA / "cache"
 STATE = DATA / "state"
 LOG = DATA / "log"
 ARCHIVE = DATA / "archive"
-DIGEST_RUNS = DATA / "digest/runs"
+DIGEST_RUNS = DATA / "ai-digest/runs"
 
 # Vault side (human-facing), Tech vault
 VAULT_MAIL = HOME / "local/obsidian/Tech/_workbench/Mail"
