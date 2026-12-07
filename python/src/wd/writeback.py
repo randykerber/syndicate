@@ -14,6 +14,7 @@ A decisions row's `relation` says which keys the page gets:
             entity and the vault has no page for it
   about     about: "[[Page]]" from the row's `about` field, and no wd keys:
             the vault has a page for the entity, whose own wd carries the id
+A reviewed row with no wd (a confirmed "no match") removes the wd keys.
 
 Rules:
 - Frontmatter is created at the top of the page when the page has none.
@@ -93,8 +94,9 @@ def main(vault: str, apply: bool) -> None:
         if rel not in RELATIONS or (rel == "about" and not r.get("about")):
             bad.append(f"{r['page']}: relation {rel!r}, about {r.get('about')!r}")
             continue
-        if rel != "about" and not r["wd"]:
-            continue
+        drop = rel != "about" and not r["wd"]
+        if drop and not r.get("reviewed"):
+            continue  # never matched; only a reviewed "no match" removes keys
         path = root / r["path"] if r.get("path") else None
         if not path or not path.exists():
             missing.append(r["page"])
@@ -106,16 +108,19 @@ def main(vault: str, apply: bool) -> None:
         ):
             generated.append(r["page"])
             continue
-        new = new_lines(r)
+        new = [] if drop else new_lines(r)
         managed = (
             (lambda x: KEY_RE.match(x) or ABOUT_RE.match(x))
             if rel == "about"
             else KEY_RE.match
         )
+        if fm is None and drop:
+            same += 1
+            continue
         if fm is None:
             out = "---\n" + "\n".join(new) + "\n---\n" + s
         else:
-            if r["method"] != "existing":
+            if r["method"] != "existing" and not drop:
                 cur = value(fm, "wd", "wd-about", "qid")
                 if cur and r["wd"] and cur != r["wd"]:
                     conflicts.append(
