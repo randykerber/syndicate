@@ -62,7 +62,8 @@ packages = [
     "src/sss",
     "src/ace",
     "src/hedgeye",
-    "src/fin"
+    "src/fin",
+    "src/wd"
 ]
 
 [tool.black]
