@@ -146,7 +146,9 @@ def save_search(term: str, hits: list, source: str, fetched: str, limit: int) ->
         "term": term,
         "hits": [{"id": h[0], "label": h[1], "description": h[2]} for h in hits],
     }
-    (SRCH / f"{slug(term)}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
+    (SRCH / f"{slug(term)}.json").write_text(
+        json.dumps(out, ensure_ascii=False, indent=1)
+    )
 
 
 def main(argv: list[str]) -> None:

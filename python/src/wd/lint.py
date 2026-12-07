@@ -26,6 +26,7 @@ from datetime import date
 from difflib import SequenceMatcher
 from pathlib import Path
 
+from wd import hops
 from wd.writeback import split
 
 D = Path.home() / "d"
@@ -166,6 +167,10 @@ def main(vault: str) -> None:
         if len(rs) > 1 and not all(quiet("L3", r) for r in rs)
     }
 
+    h = {
+        k: [r for r in rows if (k, r["path"]) not in allow]
+        for k, rows in hops.check(vault).items()
+    }
     out = [
         "---",
         f'generated-by: "{GEN} {vault}"',
@@ -185,6 +190,9 @@ def main(vault: str) -> None:
         f"- L2, aspect words: {len(l2)}",
         f"- L3, shared id in this vault: {len(l3)} ids, {sum(len(v) for v in l3.values())} pages",
         f"- D, frontmatter vs decisions file: {len(drift)}",
+        f"- H1–H4, hop and Bear links: {len(h['H1'])}, {len(h['H2'])}, {len(h['H3'])}, {len(h['H4'])}",
+        "",
+        "Pages with the same `wd` in another vault: [[Cross-vault twins]].",
         "",
         "## L1 — page name and Wikidata label share no word",
         "",
@@ -228,10 +236,63 @@ def main(vault: str) -> None:
         *(f"| {page(r)} | {wdlink(r['wd'])} | {esc(r['why'])} |" for r in drift),
         "",
     ]
+    hdr = {
+        "H1": ("hop link into its own vault", "Use a wikilink."),
+        "H2": (
+            "hop link to a missing page",
+            "Fix the target, or allowlist an example written in prose.",
+        ),
+        "H3": (
+            "Bear link",
+            "Replace with a wikilink to the page holding that bear id.",
+        ),
+        "H4": (
+            "hop link where this vault has its own page of that name",
+            "Point to the local page, or keep the hop if the other vault's page is the right one.",
+        ),
+    }
+    for k, (title, how) in hdr.items():
+        out += [
+            f"## {k} — {title}",
+            "",
+            how,
+            "",
+            "| Page | Line | Target | Fix |",
+            "|---|---|---|---|",
+            *(
+                f"| [[{r['page']}]] | {r['line']} | {esc(r['target'])} | {esc(r.get('fix') or r.get('why', ''))} |"
+                for r in h[k]
+            ),
+            "",
+        ]
+    tw = hops.twins(vault)
+    twin_page = [
+        "---",
+        f'generated-by: "{GEN} {vault}"',
+        f"generated: {date.today()}",
+        "---",
+        "",
+        "# Cross-vault twins",
+        "",
+        "> [!warning] Generated page, do not edit",
+        f"> Written by `{GEN} {vault}` from page frontmatter in all vaults. A twin is a page in another vault with the same `wd`.",
+        "",
+        f"{len(tw)} twins. The hop links open the other vault's page.",
+        "",
+        "| Page here | wd | Vault | Page there |",
+        "|---|---|---|---|",
+        *(
+            f"| [[{Path(a).stem}]] | {wdlink(q)} | {ov} | [{esc(Path(b).stem)}]({hops.hop_url(ov, b)}) |"
+            for q, a, ov, b in tw
+        ),
+        "",
+    ]
+    (root / "_workbench" / "Cross-vault twins.md").write_text("\n".join(twin_page))
     dest = root / OUT
     dest.write_text("\n".join(out))
     print(
-        f"wrote {dest}: L1 {len(l1)}, L2 {len(l2)}, L3 {len(l3)} ids, D {len(drift)}",
+        f"wrote {dest}: L1 {len(l1)}, L2 {len(l2)}, L3 {len(l3)} ids, D {len(drift)}, "
+        f"H {[len(v) for v in h.values()]}, twins {len(tw)}",
         file=sys.stderr,
     )
 

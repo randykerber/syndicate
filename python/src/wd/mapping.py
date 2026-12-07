@@ -148,7 +148,9 @@ def main(vault: str) -> None:
         out = []
         for a in r["alts"][:3]:
             d = desc(a)
-            out.append(f"{link(a)} {esc(label(a))}" + (f" — {esc(d[:70])}" if d else ""))
+            out.append(
+                f"{link(a)} {esc(label(a))}" + (f" — {esc(d[:70])}" if d else "")
+            )
         if len(r["alts"]) > 3:
             out.append(f"+{len(r['alts']) - 3} more")
         return "<br>".join(out)
@@ -164,7 +166,9 @@ def main(vault: str) -> None:
 
     for r in rows:
         r["conf"] = confidence(r)
-    missing = sorted({q for r in rows for q in [r["wd"], *r["alts"]] if q and ent(q) is None})
+    missing = sorted(
+        {q for r in rows for q in [r["wd"], *r["alts"]] if q and ent(q) is None}
+    )
     new = [r for r in rows if r["method"] != "existing"]
     old = [r for r in rows if r["method"] == "existing"]
     cnt = Counter(r["conf"] for r in rows)
@@ -174,7 +178,8 @@ def main(vault: str) -> None:
         "|---|---|---|---|---|---|---|"
     )
     conf_line = "\n".join(f"  - {k}: {v}" for k, v in sorted(cnt.items()))
-    out = f"""---
+    out = (
+        f"""---
 status: draft
 created: 2026-12-06
 generated-by: "{GEN} {vault}"
@@ -200,24 +205,33 @@ Confidence values:
 ## New matches
 
 {H}
-""" + "\n".join(row(r) for r in new) + f"""
+"""
+        + "\n".join(row(r) for r in new)
+        + f"""
 
 ## Already in frontmatter
 
 {H}
-""" + "\n".join(row(r) for r in old) + """
+"""
+        + "\n".join(row(r) for r in old)
+        + """
 
 ## Searched, no confident match
 
-""" + "\n".join(f"- [[{p}]]" for p in dec["nomatch"]) + f"""
+"""
+        + "\n".join(f"- [[{p}]]" for p in dec["nomatch"])
+        + f"""
 
 ## Not searched
 
 {dec['skipped']}.
 """
+    )
     dest = VAULTS / vault / "_workbench" / "Wikidata mapping.md"
     dest.write_text(out)
-    print(f"wrote {dest}: {len(rows)} rows, {dict(cnt)}, flags {flags}, uncached ids {missing[:10]}")
+    print(
+        f"wrote {dest}: {len(rows)} rows, {dict(cnt)}, flags {flags}, uncached ids {missing[:10]}"
+    )
 
 
 if __name__ == "__main__":

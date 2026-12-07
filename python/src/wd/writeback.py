@@ -66,7 +66,9 @@ def main(vault: str, apply: bool) -> None:
             continue
         s = path.read_text()
         fm, body = split(s)
-        if "/gen/" in f"/{r['path']}" or (fm and any(l.startswith("generated-by:") for l in fm)):
+        if "/gen/" in f"/{r['path']}" or (
+            fm and any(x.startswith("generated-by:") for x in fm)
+        ):
             generated.append(r["page"])
             continue
         lab, desc = text(r["wd"], "labels"), text(r["wd"], "descriptions")
@@ -78,17 +80,19 @@ def main(vault: str, apply: bool) -> None:
         if fm is None:
             out = "---\n" + "\n".join(new) + "\n---\n" + s
         else:
-            old = [l for l in fm if l.startswith(("wd:", "qid:"))]
+            old = [x for x in fm if x.startswith(("wd:", "qid:"))]
             cur = old[0].split(":", 1)[1].strip().strip("\"'") if old else None
             if cur and cur != r["wd"] and r["method"] != "existing":
-                conflicts.append(f"{r['page']}: page has {cur}, decision says {r['wd']}")
+                conflicts.append(
+                    f"{r['page']}: page has {cur}, decision says {r['wd']}"
+                )
                 continue
-            at = next((i for i, l in enumerate(fm) if KEY_RE.match(l)), None)
-            keep = [l for l in fm if not KEY_RE.match(l)]
+            at = next((i for i, x in enumerate(fm) if KEY_RE.match(x)), None)
+            keep = [x for x in fm if not KEY_RE.match(x)]
             if at is None:
                 lines = keep + new
             else:
-                at -= sum(1 for l in fm[:at] if KEY_RE.match(l))
+                at -= sum(1 for x in fm[:at] if KEY_RE.match(x))
                 lines = keep[:at] + new + keep[at:]
             out = "---\n" + "\n".join(lines) + "\n---\n" + body
         if out == s:
@@ -100,7 +104,11 @@ def main(vault: str, apply: bool) -> None:
             print(r["path"])
     verb = "changed" if apply else "would change"
     print(f"{vault}: {verb} {changed}, unchanged {same}", file=sys.stderr)
-    for name, xs in (("conflicts", conflicts), ("missing pages", missing), ("generated, skipped", generated)):
+    for name, xs in (
+        ("conflicts", conflicts),
+        ("missing pages", missing),
+        ("generated, skipped", generated),
+    ):
         if xs:
             print(f"{name} ({len(xs)}):", *xs[:20], sep="\n  ", file=sys.stderr)
 
