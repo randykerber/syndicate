@@ -9,19 +9,24 @@ Usage:
   python -m wd.writeback Tech --apply    write the files
 
 A decisions row's `relation` says which keys the page gets:
-  is        (default) wd, wd-label, wd-desc: the page is the entity
-  wd-about  wd-about, wd-label, wd-desc: the page is about an aspect of the
-            entity and the vault has no page for it
-  about     about: "[[Page]]" from the row's `about` field, and no wd keys:
-            the vault has a page for the entity, whose own wd carries the id
+  is     (default) wd, wd-label, wd-desc: the page is the entity
+  about  `about`, always a YAML list, from the row's `about` list, and no wd
+         keys: the page describes no thing, it is about X. Each value is a
+         wikilink "[[Page]]" when the vault has a page for X, else a
+         prefixed id (wd:Q123), else plain text. The row's `wd` field is
+         kept as a note of the entity; it is not written.
 A reviewed row with no wd (a confirmed "no match") removes the wd keys.
+The value rule (Randy, 2026-12-07): one key per relation, values a link, a
+prefix:ID or text, always a list. Page "Identity and Link Keys" (Personal
+vault _workbench/).
 
 Rules:
 - Frontmatter is created at the top of the page when the page has none.
-- wd, wd-label, wd-desc, wd-about (and legacy qid) lines are replaced in
-  place; `about` only on rows with relation "about".
-- A page whose frontmatter holds a different id (in wd or wd-about), or a
-  different `about`, is reported and skipped, unless the row's method is
+- wd, wd-label, wd-desc (and legacy wd-about, qid) entries are replaced in
+  place; `about` only on rows with relation "about". An entry is its key
+  line plus any indented or "- " lines under it.
+- A page whose frontmatter holds a different wd, or a different set of
+  `about` values, is reported and skipped, unless the row's method is
   "existing".
 - Generated pages (generated-by in frontmatter, or under a gen/ folder) are
   never touched.
@@ -34,13 +39,15 @@ import re
 import sys
 from pathlib import Path
 
+import yaml
+
 D = Path.home() / "d"
 CACHE = D / "downloads" / "wd" / "entities"
 PROD = D / "prod" / "wd"
 VAULTS = Path.home() / "local" / "obsidian"
 KEY_RE = re.compile(r"^(wd|wd-label|wd-desc|wd-about|qid):.*$")
 ABOUT_RE = re.compile(r"^about:.*$")
-RELATIONS = ("is", "wd-about", "about")
+RELATIONS = ("is", "about")
 
 
 def text(eid: str, field: str) -> str:
@@ -63,6 +70,21 @@ def split(s: str) -> tuple[list[str] | None, str]:
     return None, s
 
 
+def entries(fm: list[str]) -> list[list[str]]:
+    """Group frontmatter lines: a key line plus its indented or "- " lines."""
+    out: list[list[str]] = []
+    for x in fm:
+        if out and (x[:1] in (" ", "\t", "-") or not x.strip()):
+            out[-1].append(x)
+        else:
+            out.append([x])
+    return out
+
+
+def key(entry: list[str]) -> str:
+    return entry[0].partition(":")[0]
+
+
 def value(fm: list[str], *keys: str) -> str | None:
     for x in fm:
         k, _, v = x.partition(":")
@@ -71,12 +93,32 @@ def value(fm: list[str], *keys: str) -> str | None:
     return None
 
 
+def values(fm: list[str], name: str) -> list[str]:
+    """A key's value(s) as a list of strings, whether written single or list."""
+    for e in entries(fm):
+        if key(e) == name:
+            try:
+                v = yaml.safe_load("\n".join(e)).get(name)
+            except yaml.YAMLError:
+                return ["<unparsable>"]
+            if v is None:
+                return []
+            return [str(x) for x in (v if isinstance(v, list) else [v])]
+    return []
+
+
+def item(v: str) -> str:
+    return (
+        f"  - {q(v) if v.startswith('[[') or ': ' in v or v[:1] in '#&*!|>%@`' else v}"
+    )
+
+
 def new_lines(r: dict) -> list[str]:
     rel = r.get("relation", "is")
     if rel == "about":
-        return [f"about: {q(r['about'])}"]
+        return ["about:", *(item(v) for v in r["about"])]
     lab, desc = text(r["wd"], "labels"), text(r["wd"], "descriptions")
-    out = [f"{'wd' if rel == 'is' else 'wd-about'}: {r['wd']}"]
+    out = [f"wd: {r['wd']}"]
     if lab:
         out.append(f"wd-label: {q(lab)}")
     if desc:
@@ -91,7 +133,10 @@ def main(vault: str, apply: bool) -> None:
     conflicts, missing, generated, bad = [], [], [], []
     for r in dec["pages"]:
         rel = r.get("relation", "is")
-        if rel not in RELATIONS or (rel == "about" and not r.get("about")):
+        about = r.get("about")
+        if rel not in RELATIONS or (
+            rel == "about" and not (isinstance(about, list) and about)
+        ):
             bad.append(f"{r['page']}: relation {rel!r}, about {r.get('about')!r}")
             continue
         drop = rel != "about" and not r["wd"]
@@ -110,9 +155,9 @@ def main(vault: str, apply: bool) -> None:
             continue
         new = [] if drop else new_lines(r)
         managed = (
-            (lambda x: KEY_RE.match(x) or ABOUT_RE.match(x))
+            (lambda e: KEY_RE.match(e[0]) or ABOUT_RE.match(e[0]))
             if rel == "about"
-            else KEY_RE.match
+            else (lambda e: KEY_RE.match(e[0]))
         )
         if fm is None and drop:
             same += 1
@@ -122,24 +167,26 @@ def main(vault: str, apply: bool) -> None:
         else:
             if r["method"] != "existing" and not drop:
                 cur = value(fm, "wd", "wd-about", "qid")
-                if cur and r["wd"] and cur != r["wd"]:
+                if rel == "is" and cur and r["wd"] and cur != r["wd"]:
                     conflicts.append(
                         f"{r['page']}: page has {cur}, decision says {r['wd']}"
                     )
                     continue
-                cur_about = value(fm, "about")
-                if rel == "about" and cur_about and cur_about != r["about"]:
+                cur_about = values(fm, "about")
+                if rel == "about" and cur_about and set(cur_about) != set(r["about"]):
                     conflicts.append(
                         f"{r['page']}: page has about {cur_about}, decision says {r['about']}"
                     )
                     continue
-            at = next((i for i, x in enumerate(fm) if managed(x)), None)
-            keep = [x for x in fm if not managed(x)]
+            es = entries(fm)
+            at = next((i for i, e in enumerate(es) if managed(e)), None)
+            keep = [e for e in es if not managed(e)]
             if at is None:
-                lines = keep + new
+                kept = keep + [new]
             else:
-                at -= sum(1 for x in fm[:at] if managed(x))
-                lines = keep[:at] + new + keep[at:]
+                at -= sum(1 for e in es[:at] if managed(e))
+                kept = keep[:at] + [new] + keep[at:]
+            lines = [x for e in kept for x in e]
             out = "---\n" + "\n".join(lines) + "\n---\n" + body
         if out == s:
             same += 1

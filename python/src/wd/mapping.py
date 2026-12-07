@@ -159,10 +159,12 @@ def main(vault: str) -> None:
         q = r["wd"]
         best = f"{link(q)} {esc(label(q))}" if q else "—"
         rel = r.get("relation", "is")
-        if rel == "wd-about":
-            best = "about: " + best
-        elif rel == "about":
-            best = f"about {esc(r['about'])}" + (f" ({link(q)})" if q else "")
+        if rel == "about":
+            best = (
+                "about "
+                + ", ".join(esc(x) for x in r["about"])
+                + (f" ({link(q)})" if q else "")
+            )
         page = r["page"]
         return (
             f"| [[{page}]] | {best} | {esc(desc(q)) if q else ''} | {inst(r)} "

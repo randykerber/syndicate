@@ -6,7 +6,8 @@ Every change is also appended to decisions-<vault>.log.jsonl beside it
 
 Usage:
   python -m wd.decide Personal "1Password subscription" relation=about about="[[1Password]]"
-  python -m wd.decide Personal "Elimination Diet subscription" relation=wd-about
+  python -m wd.decide Personal "Medigap Part G (Randy) subscription" relation=about about=wd:Q6806864
+  python -m wd.decide Personal "X" relation=about about="[[A]]" about=wd:Q1   (two values)
   python -m wd.decide Tech "Haystack" wd=Q123 method=hand-corrected
   python -m wd.decide Tech "Haystack" wd=           (no match)
   python -m wd.decide Personal "Park" reviewed=today
@@ -24,7 +25,7 @@ from pathlib import Path
 
 PROD = Path.home() / "d" / "prod" / "wd"
 FIELDS = {"wd", "relation", "about", "reviewed", "method", "comment"}
-RELATIONS = ("is", "wd-about", "about")
+RELATIONS = ("is", "about")
 
 
 def main(vault: str, page: str, sets: list[str]) -> None:
@@ -35,6 +36,7 @@ def main(vault: str, page: str, sets: list[str]) -> None:
         sys.exit(f"{len(rows)} rows match {page!r}; give the vault path instead")
     r = rows[0]
     before = dict(r)
+    new_about: list[str] = []
     for s in sets:
         k, eq, v = s.partition("=")
         if not eq:
@@ -46,11 +48,16 @@ def main(vault: str, page: str, sets: list[str]) -> None:
             sys.exit(f"unknown field {k!r}; one of {sorted(FIELDS | {'allow'})}")
         if k == "relation" and v not in RELATIONS:
             sys.exit(f"relation must be one of {RELATIONS}")
+        if k == "about":
+            new_about.append(v)  # `about` is a list: each about= adds a value
+            continue
         if k == "reviewed" and v == "today":
             v = str(date.today())
         r[k] = v or None
+    if new_about:
+        r["about"] = [v for v in new_about if v] or None
     if r.get("relation") == "about" and not r.get("about"):
-        sys.exit('relation=about needs about="[[Page]]"')
+        sys.exit('relation=about needs about="[[Page]]" or about=wd:Q…')
     path.write_text(json.dumps(dec, indent=1, ensure_ascii=False) + "\n")
     log = {
         "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),

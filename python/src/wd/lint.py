@@ -14,6 +14,10 @@ Checks:
   L2  page name has an aspect word (subscription, trip, ...) the label lacks
   L3  the same wd on two or more pages of one vault
   D   frontmatter wd differs from the decisions file, or isn't in it
+  A   `about` values break the value rule (page "Identity and Link Keys",
+      Personal vault _workbench/): not a list; wd:Q… where this vault has a
+      page with that wd (use the link); a link to no page; an unknown
+      prefix; the retired key wd-about
 """
 
 from __future__ import annotations
@@ -27,7 +31,10 @@ from difflib import SequenceMatcher
 from pathlib import Path
 
 from wd import hops
-from wd.writeback import split
+from wd.writeback import split, values
+
+PREFIXES = {"wd"}  # registered id prefixes for relation values
+LINK = re.compile(r"^\[\[([^\]|#]+)(?:[#|][^\]]*)?\]\]$")
 
 D = Path.home() / "d"
 CACHE = D / "downloads" / "wd" / "entities"
@@ -97,7 +104,7 @@ def fm_value(fm: list[str], key: str) -> str | None:
     return None
 
 
-def scan(root: Path) -> list[dict]:
+def scan(root: Path, abouts: list[dict] | None = None) -> list[dict]:
     pages = []
     for p in root.rglob("*.md"):
         rel = p.relative_to(root)
@@ -106,6 +113,20 @@ def scan(root: Path) -> list[dict]:
         fm, _ = split(p.read_text(errors="replace"))
         if not fm or any(line.startswith("generated-by:") for line in fm):
             continue
+        if abouts is not None and any(
+            line.startswith(("about:", "wd-about:")) for line in fm
+        ):
+            abouts.append(
+                {
+                    "name": p.stem,
+                    "path": str(rel),
+                    "values": values(fm, "about"),
+                    "single": any(
+                        line.startswith("about:") and line[6:].strip() for line in fm
+                    ),
+                    "wd-about": fm_value(fm, "wd-about"),
+                }
+            )
         wd = fm_value(fm, "wd")
         if wd and re.fullmatch(r"[QP]\d+", wd):
             pages.append({"name": p.stem, "path": str(rel), "wd": wd})
@@ -126,7 +147,8 @@ def wdlink(q: str) -> str:
 
 def main(vault: str) -> None:
     root = VAULTS / vault
-    pages = scan(root)
+    abouts: list[dict] = []
+    pages = scan(root, abouts)
     dec = json.loads((PROD / f"decisions-{vault.lower()}.json").read_text())
     by_path = {r["path"]: r for r in dec["pages"] if r.get("path")}
     allow = {(a["check"], a["path"]) for a in dec.get("allow", [])}
@@ -167,6 +189,49 @@ def main(vault: str) -> None:
         if len(rs) > 1 and not all(quiet("L3", r) for r in rs)
     }
 
+    by_wd = defaultdict(list)
+    for r in pages:
+        by_wd[r["wd"]].append(r["name"])
+    v = hops.vault(vault)
+    av = []
+    for r in abouts:
+        if ("A", r["path"]) in allow:
+            continue
+        why = []
+        if r["wd-about"]:
+            why.append(
+                f"retired key `wd-about: {r['wd-about']}`: use `about: [wd:{r['wd-about']}]`"
+            )
+        if r["single"] and r["values"]:
+            why.append("`about` is a single value: write it as a list")
+        for x in r["values"]:
+            if x.startswith("["):
+                why.append(
+                    f"`{esc(x)}`: an unquoted `[[…]]` reads as a nested list; quote it"
+                )
+                continue
+            m = LINK.match(x)
+            if m:
+                if not v.resolve(m.group(1).strip()):
+                    why.append(f"`{esc(x)}` links to no page")
+                continue
+            pre, colon, ident = x.partition(":")
+            if (
+                colon
+                and re.fullmatch(r"[a-z][a-z0-9-]*", pre)
+                and ident
+                and " " not in ident
+            ):
+                if pre not in PREFIXES:
+                    why.append(f"`{esc(x)}`: unknown prefix `{pre}`")
+                elif ident in by_wd:
+                    why.append(
+                        f"`{x}`: use the link "
+                        + " or ".join(f"`[[{n}]]`" for n in by_wd[ident])
+                    )
+        if why:
+            av.append({**r, "why": "<br>".join(why)})
+
     h = {
         k: [r for r in rows if (k, r["path"]) not in allow]
         for k, rows in hops.check(vault).items()
@@ -190,6 +255,7 @@ def main(vault: str) -> None:
         f"- L2, aspect words: {len(l2)}",
         f"- L3, shared id in this vault: {len(l3)} ids, {sum(len(v) for v in l3.values())} pages",
         f"- D, frontmatter vs decisions file: {len(drift)}",
+        f"- A, `about` values ({len(abouts)} pages have one): {len(av)}",
         f"- H1–H4, hop and Bear links: {len(h['H1'])}, {len(h['H2'])}, {len(h['H3'])}, {len(h['H4'])}",
         "",
         "Pages with the same `wd` in another vault: [[Cross-vault twins]].",
@@ -207,7 +273,7 @@ def main(vault: str) -> None:
         "",
         "## L2 — aspect words in the page name",
         "",
-        "Suspect: the page is about an aspect of the entity. Repair: `about: [[X]]` if the vault has a page for X, else `wd-about`.",
+        'Suspect: the page is about an aspect of the entity. Repair: `about: ["[[X]]"]` if the vault has a page for X, else `about: [wd:Q…]`.',
         "",
         "| Page | Words | wd | Label |",
         "|---|---|---|---|",
@@ -234,6 +300,14 @@ def main(vault: str) -> None:
         "| Page | Frontmatter wd | Why |",
         "|---|---|---|",
         *(f"| {page(r)} | {wdlink(r['wd'])} | {esc(r['why'])} |" for r in drift),
+        "",
+        "## A — `about` values",
+        "",
+        "Rule: `about` is always a list; each value is a link when the vault has the page, else `wd:Q…`, else text.",
+        "",
+        "| Page | Values | Finding |",
+        "|---|---|---|",
+        *(f"| {page(r)} | {esc(', '.join(r['values']))} | {r['why']} |" for r in av),
         "",
     ]
     hdr = {
@@ -291,7 +365,7 @@ def main(vault: str) -> None:
     dest = root / OUT
     dest.write_text("\n".join(out))
     print(
-        f"wrote {dest}: L1 {len(l1)}, L2 {len(l2)}, L3 {len(l3)} ids, D {len(drift)}, "
+        f"wrote {dest}: L1 {len(l1)}, L2 {len(l2)}, L3 {len(l3)} ids, D {len(drift)}, A {len(av)}, "
         f"H {[len(v) for v in h.values()]}, twins {len(tw)}",
         file=sys.stderr,
     )
