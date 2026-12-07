@@ -83,6 +83,8 @@ def check(name: str) -> dict[str, list[dict]]:
     for p, s in texts.items():
         if "obsidian://open" not in s and "bear://" not in s:
             continue
+        if re.search(r"^generated-by:", s[:2000], re.M):
+            continue  # generated pages are fixed by rerunning their generator
         rel = str(p.relative_to(v.root))
         for n, line in enumerate(s.splitlines(), 1):
             for url in HOP.findall(line):
