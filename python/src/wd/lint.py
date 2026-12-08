@@ -205,7 +205,7 @@ def main(vault: str) -> None:
         if r["single"] and r["values"]:
             why.append("`about` is a single value: write it as a list")
         for x in r["values"]:
-            if x.startswith("["):
+            if x.startswith("[") and not LINK.match(x):
                 why.append(
                     f"`{esc(x)}`: an unquoted `[[…]]` reads as a nested list; quote it"
                 )
