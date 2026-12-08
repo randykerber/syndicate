@@ -196,8 +196,12 @@ generated-by: "{GEN} {vault}"
 > [!warning] Generated — do not edit
 > Written by `{GEN} {vault}` from local data only. To change a match, edit the canonical decisions file `~/d/prod/wd/decisions-{vault.lower()}.json`, then rerun. Labels, descriptions and classes come from the cache in `~/d/downloads/wd/` (refresh with `python -m wd.cache fetch --refresh`).
 
-Pages in this vault matched to Wikidata items. `python -m wd.writeback {vault}` copies the best matches into page frontmatter (`wd`, `wd-label`, `wd-desc`); see page "Wikidata_Details" (Tech vault `_details/`) for what has been written.
-- **Pages with a match or alternates:** {len(rows)} ({len(old)} already had a Wikidata id (`wd:`, formerly `qid:`) in frontmatter)
+> [!info] Two uses of "wd"
+> - **the `wd` property** (`wd: Q123`): this page *is* that Wikidata item.
+> - **a `wd:` value** (`about: [wd:Q123]`): a Wikidata id written inside another property's value, with `wd:` as its prefix. It says nothing about the page's own identity.
+
+Pages in this vault matched to Wikidata items. `python -m wd.writeback {vault}` copies the best matches into page frontmatter: the `wd` property, with `wd-label` and `wd-desc`, or, for a page about an item rather than the item, a `wd:` value in `about` (`about: [wd:Q…]`); see page "Wikidata_Details" (Tech vault `_details/`) for what has been written.
+- **Pages with a match or alternates:** {len(rows)} ({len(old)} already had the `wd` property, formerly `qid`)
 - **Confidence:**
 {conf_line}
 - **Instance-of flags:** {flags} rows marked ⚠ — the match's class is not under the page's `kind:` class in Wikidata. "?" means the class chain left the cache, so it was not checked.

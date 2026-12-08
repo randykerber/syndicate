@@ -34,6 +34,9 @@ from wd import hops
 from wd.writeback import split, values
 
 PREFIXES = {"wd"}  # registered id prefixes for relation values
+WD_NOTE = """> [!info] Two uses of "wd"
+> - **the `wd` property** (`wd: Q123`): this page *is* that Wikidata item.
+> - **a `wd:` value** (`about: [wd:Q123]`): a Wikidata id written inside another property's value, with `wd:` as its prefix. It says nothing about the page's own identity."""
 LINK = re.compile(r"^\[\[([^\]|#]+)(?:[#|][^\]]*)?\]\]$")
 
 D = Path.home() / "d"
@@ -250,7 +253,9 @@ def main(vault: str) -> None:
         "Repairs go in the decisions file, then `python -m wd.writeback`; then rerun this. "
         'Plan and repair rules: page "Wikidata Lint Plan" (Tech vault `_workbench/`).',
         "",
-        f"{len(pages)} pages carry a `wd`. Findings:",
+        WD_NOTE,
+        "",
+        f"{len(pages)} pages have the `wd` property. Findings:",
         f"- L1, name vs label: {len(l1)}",
         f"- L2, aspect words: {len(l2)}",
         f"- L3, shared id in this vault: {len(l3)} ids, {sum(len(v) for v in l3.values())} pages",
@@ -258,13 +263,13 @@ def main(vault: str) -> None:
         f"- A, `about` values ({len(abouts)} pages have one): {len(av)}",
         f"- H1–H4, hop and Bear links: {len(h['H1'])}, {len(h['H2'])}, {len(h['H3'])}, {len(h['H4'])}",
         "",
-        "Pages with the same `wd` in another vault: [[Cross-vault twins]].",
+        "Pages with the same `wd` property value in another vault: [[Cross-vault twins]].",
         "",
         "## L1 — page name and Wikidata label share no word",
         "",
         "Suspect: wrong entity, or an aspect page. English aliases count as a match, and so do spelling variants (spacing, plurals, small typos).",
         "",
-        "| Page | wd | Label | Description |",
+        "| Page | `wd` property | Label | Description |",
         "|---|---|---|---|",
         *(
             f"| {page(r)} | {wdlink(r['wd'])} | {esc(r['label'])} | {esc(r['desc'])} |"
@@ -273,9 +278,9 @@ def main(vault: str) -> None:
         "",
         "## L2 — aspect words in the page name",
         "",
-        'Suspect: the page is about an aspect of the entity. Repair: `about: ["[[X]]"]` if the vault has a page for X, else `about: [wd:Q…]`.',
+        'Suspect: the page is about an aspect of the entity. Repair: replace the `wd` property with `about: ["[[X]]"]` if the vault has a page for X, else with a `wd:` value, `about: [wd:Q…]`.',
         "",
-        "| Page | Words | wd | Label |",
+        "| Page | Words | `wd` property | Label |",
         "|---|---|---|---|",
         *(
             f"| {page(r)} | {r['words']} | {wdlink(r['wd'])} | {esc(r['label'])} |"
@@ -284,9 +289,9 @@ def main(vault: str) -> None:
         "",
         "## L3 — the same id on several pages",
         "",
-        "Suspect: duplicate pages (merge, or `distinct-from` on both) or aspect pages.",
+        "Several pages have the same `wd` property value. Suspect: duplicate pages (merge, or `distinct-from` on both) or aspect pages.",
         "",
-        "| wd | Label | Pages |",
+        "| `wd` property | Label | Pages |",
         "|---|---|---|",
         *(
             f"| {wdlink(q)} | {esc(rs[0]['label'])} | {'<br>'.join(page(r) + ' `' + esc(r['path']) + '`' for r in rs)} |"
@@ -297,13 +302,13 @@ def main(vault: str) -> None:
         "",
         "Someone edited the page, or the decisions file changed without a writeback. Decide which one wins.",
         "",
-        "| Page | Frontmatter wd | Why |",
+        "| Page | `wd` property | Why |",
         "|---|---|---|",
         *(f"| {page(r)} | {wdlink(r['wd'])} | {esc(r['why'])} |" for r in drift),
         "",
         "## A — `about` values",
         "",
-        "Rule: `about` is always a list; each value is a link when the vault has the page, else `wd:Q…`, else text.",
+        "Rule: `about` is always a list; each value is a link when the vault has the page, else a `wd:` value (`wd:Q…`), else text.",
         "",
         "| Page | Values | Finding |",
         "|---|---|---|",
@@ -349,11 +354,13 @@ def main(vault: str) -> None:
         "# Cross-vault twins",
         "",
         "> [!warning] Generated page, do not edit",
-        f"> Written by `{GEN} {vault}` from page frontmatter in all vaults. A twin is a page in another vault with the same `wd`.",
+        f"> Written by `{GEN} {vault}` from page frontmatter in all vaults. A twin is a page in another vault with the same `wd` property value.",
+        "",
+        WD_NOTE,
         "",
         f"{len(tw)} twins. The hop links open the other vault's page.",
         "",
-        "| Page here | wd | Vault | Page there |",
+        "| Page here | `wd` property | Vault | Page there |",
         "|---|---|---|---|",
         *(
             f"| [[{Path(a).stem}]] | {wdlink(q)} | {ov} | [{esc(Path(b).stem)}]({hops.hop_url(ov, b)}) |"
