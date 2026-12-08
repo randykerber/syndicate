@@ -9,7 +9,8 @@ Usage:
   python -m wd.lint Personal
 
 Checks:
-  L1  page name and Wikidata label (or any English alias) share no word
+  L1  page name and Wikidata label (or any English alias, or English
+      P1843 taxon common name) share no word
       and aren't spelling variants of each other
   L2  page name has an aspect word (subscription, trip, ...) the label lacks
   L3  the same wd on two or more pages of one vault
@@ -95,6 +96,17 @@ def en(e: dict | None, field: str) -> str:
     return (v.get("en") or v.get("mul") or {}).get("value", "")
 
 
+def common_names(e: dict | None) -> list[str]:
+    """English values of P1843 "taxon common name" (a species' label is often
+    its scientific name)."""
+    out = []
+    for c in (e or {}).get("claims", {}).get("P1843", []):
+        v = (c.get("mainsnak", {}).get("datavalue") or {}).get("value") or {}
+        if str(v.get("language", "")).startswith("en"):
+            out.append(v["text"])
+    return out
+
+
 def aliases(e: dict | None) -> list[str]:
     a = (e or {}).get("aliases", {})
     return [x["value"] for x in a.get("en", []) + a.get("mul", [])]
@@ -165,7 +177,7 @@ def main(vault: str) -> None:
     for r in pages:
         e = entity(r["wd"])
         r["label"], r["desc"] = en(e, "labels"), en(e, "descriptions")
-        names = [r["label"], *aliases(e)]
+        names = [r["label"], *aliases(e), *common_names(e)]
         pw = norm_words(r["name"])
         if (
             pw
@@ -267,7 +279,7 @@ def main(vault: str) -> None:
         "",
         "## L1 — page name and Wikidata label share no word",
         "",
-        "Suspect: wrong entity, or an aspect page. English aliases count as a match, and so do spelling variants (spacing, plurals, small typos).",
+        "Suspect: wrong entity, or an aspect page. English aliases and English taxon common names (P1843) count as a match, and so do spelling variants (spacing, plurals, small typos).",
         "",
         "| Page | `wd` property | Label | Description |",
         "|---|---|---|---|",
