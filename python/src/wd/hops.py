@@ -155,3 +155,83 @@ def twins(name: str) -> list[tuple[str, str, str, str]]:
                 for b in there[q]:
                     rows.append((q, a, other, b))
     return sorted(rows, key=lambda r: Path(r[1]).stem.lower())
+
+
+SKIP_TOP = {"archive", "_Archive", "raw", "atoms", "_workbench", "_claude-sandbox"}
+
+
+def about_pages(name: str) -> dict[str, list[str]]:
+    """wd -> paths of pages whose `about` holds a wd: value for it."""
+    from wd.writeback import split, values
+
+    out: dict[str, list[str]] = {}
+    for p in vault(name).files:
+        fm, _ = split(p.read_text(errors="replace"))
+        if not fm or any(line.startswith("generated-by:") for line in fm):
+            continue
+        for v in values(fm, "about"):
+            if re.fullmatch(r"wd:[QP]\d+", v):
+                out.setdefault(v[3:], []).append(str(p.relative_to(vault(name).root)))
+    return out
+
+
+def about_pairs(name: str) -> list[tuple[str, str, str, str]]:
+    """(wd, page here whose about has wd:Q, other vault, page there with wd: Q)."""
+    here = about_pages(name)
+    rows = []
+    for other in VAULT_NAMES:
+        if other == name:
+            continue
+        there = wd_pages(other)
+        for q in sorted(set(here) & set(there)):
+            for a in here[q]:
+                for b in there[q]:
+                    rows.append((q, a, other, b))
+    return sorted(rows, key=lambda r: Path(r[1]).stem.lower())
+
+
+def same_names(name: str) -> list[dict]:
+    """Page names found in this vault and another, outside archive, raw,
+    atoms and workbench folders: what would collide if the vaults merged.
+    status: twin (same wd), different (both have a wd, not the same) or
+    undecided (one side or both have no wd)."""
+
+    def index(v: str) -> tuple[dict[str, list[str]], dict[str, str]]:
+        ids = {p: q for q, ps in wd_pages(v).items() for p in ps}
+        names: dict[str, list[str]] = {}
+        for p in vault(v).files:
+            rel = p.relative_to(vault(v).root)
+            if rel.parts[0] in SKIP_TOP or "gen" in rel.parts[:-1]:
+                continue
+            names.setdefault(p.stem.lower(), []).append(str(rel))
+        return names, ids
+
+    here, here_ids = index(name)
+    rows = []
+    for other in VAULT_NAMES:
+        if other == name:
+            continue
+        there, there_ids = index(other)
+        for k in sorted(set(here) & set(there)):
+            for a in here[k]:
+                for b in there[k]:
+                    qa, qb = here_ids.get(a), there_ids.get(b)
+                    status = (
+                        "twin"
+                        if qa and qa == qb
+                        else "different" if qa and qb else "undecided"
+                    )
+                    rows.append(
+                        {
+                            "here": a,
+                            "wd_here": qa,
+                            "other": other,
+                            "there": b,
+                            "wd_there": qb,
+                            "status": status,
+                        }
+                    )
+    order = {"different": 0, "undecided": 1, "twin": 2}
+    return sorted(
+        rows, key=lambda r: (order[r["status"]], Path(r["here"]).stem.lower())
+    )

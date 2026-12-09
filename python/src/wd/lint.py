@@ -26,7 +26,7 @@ from __future__ import annotations
 import json
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -357,6 +357,8 @@ def main(vault: str) -> None:
             "",
         ]
     tw = hops.twins(vault)
+    ap = hops.about_pairs(vault)
+    sn = hops.same_names(vault)
     twin_page = [
         "---",
         f'generated-by: "{GEN} {vault}"',
@@ -365,6 +367,8 @@ def main(vault: str) -> None:
         "",
         "# Cross-vault twins",
         "",
+        "Three tables: twins (the same thing in two vaults, by the `wd` property, whatever the names), pages here about a page there, and pages with the same name in another vault.",
+        "",
         "> [!warning] Generated page, do not edit",
         f"> Written by `{GEN} {vault}` from page frontmatter in all vaults. A twin is a page in another vault with the same `wd` property value.",
         "",
@@ -372,11 +376,44 @@ def main(vault: str) -> None:
         "",
         f"{len(tw)} twins. The hop links open the other vault's page.",
         "",
+        "## Twins",
+        "",
         "| Page here | `wd` property | Vault | Page there |",
         "|---|---|---|---|",
         *(
             f"| [[{Path(a).stem}]] | {wdlink(q)} | {ov} | [{esc(Path(b).stem)}]({hops.hop_url(ov, b)}) |"
             for q, a, ov, b in tw
+        ),
+        "",
+        "## Pages here about a page there",
+        "",
+        "A page here has a `wd:` value in `about` (`about: [wd:Q123]`), and a page in another vault has that id as its `wd` property: the page there is the thing this page is about. A link can't cross vaults, so the hop link stands in.",
+        "",
+        f"{len(ap)} pairs.",
+        "",
+        "| Page here | `about` value | Vault | Page there |",
+        "|---|---|---|---|",
+        *(
+            f"| [[{Path(a).stem}]] | {wdlink(q)} | {ov} | [{esc(Path(b).stem)}]({hops.hop_url(ov, b)}) |"
+            for q, a, ov, b in ap
+        ),
+        "",
+        "## Same name in another vault",
+        "",
+        "Page names (ignoring case) that also exist in another vault, outside archive, raw, atoms and workbench folders: what would collide if the vaults were merged. **twin**: the same `wd` property on both, the same thing. **different**: both have a `wd` property, with different ids, so two things share a name. **undecided**: one side or both have no `wd` property (Fin has none yet).",
+        "",
+        f"{len(sn)} pairs: "
+        + ", ".join(
+            f"{k} {v}" for k, v in sorted(Counter(r["status"] for r in sn).items())
+        ),
+        "",
+        "| Status | Page here | `wd` here | Vault | Page there | `wd` there |",
+        "|---|---|---|---|---|---|",
+        *(
+            f"| {r['status']} | [[{Path(r['here']).stem}]] | {wdlink(r['wd_here']) if r['wd_here'] else ''} "
+            f"| {r['other']} | [{esc(Path(r['there']).stem)}]({hops.hop_url(r['other'], r['there'])}) "
+            f"| {wdlink(r['wd_there']) if r['wd_there'] else ''} |"
+            for r in sn
         ),
         "",
     ]
