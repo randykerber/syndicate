@@ -10,6 +10,7 @@ Usage:
   python -m wd.decide Personal "X" relation=about about="[[A]]" about=wd:Q1   (two values)
   python -m wd.decide Tech "Haystack" wd=Q123 method=hand-corrected
   python -m wd.decide Tech "Haystack" wd=           (no match)
+  python -m wd.decide Personal wiki/Party/Costco.md wd=Q715583   (new row: give the path)
   python -m wd.decide Personal "Park" reviewed=today
   python -m wd.decide Personal "Route 9" allow=L1    (accept a lint finding)
 
@@ -24,6 +25,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 PROD = Path.home() / "d" / "prod" / "wd"
+VAULTS = Path.home() / "local" / "obsidian"
 FIELDS = {"wd", "relation", "about", "reviewed", "method", "comment"}
 RELATIONS = ("is", "about")
 
@@ -32,6 +34,21 @@ def main(vault: str, page: str, sets: list[str]) -> None:
     path = PROD / f"decisions-{vault.lower()}.json"
     dec = json.loads(path.read_text())
     rows = [r for r in dec["pages"] if r["page"] == page or r.get("path") == page]
+    if not rows and page.endswith(".md"):
+        if not (VAULTS / vault / page).exists():
+            sys.exit(f"no page at {vault}/{page}")
+        r = {
+            "page": Path(page).stem,
+            "path": page,
+            "kind": "(note)",
+            "term": Path(page).stem,
+            "wd": None,
+            "alts": [],
+            "comment": "",
+            "method": "hand",
+        }
+        dec["pages"].append(r)  # a page the matcher never saw
+        rows = [r]
     if len(rows) != 1:
         sys.exit(f"{len(rows)} rows match {page!r}; give the vault path instead")
     r = rows[0]
