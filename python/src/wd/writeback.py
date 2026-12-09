@@ -107,6 +107,31 @@ def values(fm: list[str], name: str) -> list[str]:
     return []
 
 
+_ids: dict[str, dict[str, str]] = {}
+
+
+def denotes(vals: list[str], vault: str) -> set[str]:
+    """`about` values reduced to what they denote: a wd:Q value and a link to
+    a page whose wd property is Q both become Q, so swapping one for the
+    other (the expected upgrade) is not a conflict."""
+    from wd import hops
+
+    if vault not in _ids:
+        _ids[vault] = {
+            Path(p).stem: q for q, ps in hops.wd_pages(vault).items() for p in ps
+        }
+    out = set()
+    for v in vals:
+        if v.startswith("wd:"):
+            out.add(v[3:])
+        elif v.startswith("[[") and v.endswith("]]"):
+            name = v[2:-2].split("|")[0].split("#")[0]
+            out.add(_ids[vault].get(name, v))
+        else:
+            out.add(v)
+    return out
+
+
 def item(v: str) -> str:
     return (
         f"  - {q(v) if v.startswith('[[') or ': ' in v or v[:1] in '#&*!|>%@`' else v}"
@@ -173,7 +198,11 @@ def main(vault: str, apply: bool) -> None:
                     )
                     continue
                 cur_about = values(fm, "about")
-                if rel == "about" and cur_about and set(cur_about) != set(r["about"]):
+                if (
+                    rel == "about"
+                    and cur_about
+                    and denotes(cur_about, vault) != denotes(r["about"], vault)
+                ):
                     conflicts.append(
                         f"{r['page']}: page has about {cur_about}, decision says {r['about']}"
                     )

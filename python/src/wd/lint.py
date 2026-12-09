@@ -148,6 +148,11 @@ def scan(root: Path, abouts: list[dict] | None = None) -> list[dict]:
     return sorted(pages, key=lambda r: r["name"].lower())
 
 
+def sameas(path: Path) -> list[str]:
+    fm, _ = split(path.read_text(errors="replace"))
+    return values(fm or [], "same-as")
+
+
 def esc(s: str) -> str:
     return s.replace("|", "\\|").replace("\n", " ")
 
@@ -273,6 +278,7 @@ def main(vault: str) -> None:
         f"- L3, shared id in this vault: {len(l3)} ids, {sum(len(v) for v in l3.values())} pages",
         f"- D, frontmatter vs decisions file: {len(drift)}",
         f"- A, `about` values ({len(abouts)} pages have one): {len(av)}",
+        f"- S, twins without `same-as`: {sum(1 for q, a, ov, b in hops.twins(vault) if hops.hop_url(ov, b) not in sameas(root / a))}",
         f"- H1–H4, hop and Bear links: {len(h['H1'])}, {len(h['H2'])}, {len(h['H3'])}, {len(h['H4'])}",
         "",
         "Pages with the same `wd` property value in another vault: [[Cross-vault twins]].",
@@ -378,10 +384,13 @@ def main(vault: str) -> None:
         "",
         "## Twins",
         "",
-        "| Page here | `wd` property | Vault | Page there |",
-        "|---|---|---|---|",
+        "A twin's page here should list the page there in `same-as` (Randy, 2026-12-08). Missing ones: `python -m wd.sameas --apply`.",
+        "",
+        "| Page here | `wd` property | Vault | Page there | `same-as` |",
+        "|---|---|---|---|---|",
         *(
-            f"| [[{Path(a).stem}]] | {wdlink(q)} | {ov} | [{esc(Path(b).stem)}]({hops.hop_url(ov, b)}) |"
+            f"| [[{Path(a).stem}]] | {wdlink(q)} | {ov} | [{esc(Path(b).stem)}]({hops.hop_url(ov, b)}) "
+            f"| {'✓' if hops.hop_url(ov, b) in sameas(root / a) else '**missing**'} |"
             for q, a, ov, b in tw
         ),
         "",
