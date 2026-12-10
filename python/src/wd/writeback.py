@@ -9,7 +9,9 @@ Usage:
   python -m wd.writeback Tech --apply    write the files
 
 A decisions row's `relation` says which keys the page gets:
-  is     (default) wd, wd-label, wd-desc: the page is the entity
+  identity  (default) wd, wd-label, wd-desc: the page is the entity
+            (was "is" until 2026-12-10; `is` is now the page property for
+            non-rigid class membership)
   about  `about`, always a YAML list, from the row's `about` list, and no wd
          keys: the page describes no thing, it is about X. Each value is a
          wikilink "[[Page]]" when the vault has a page for X, else a
@@ -47,7 +49,7 @@ PROD = D / "prod" / "wd"
 VAULTS = Path.home() / "local" / "obsidian"
 KEY_RE = re.compile(r"^(wd|wd-label|wd-desc|wd-about|qid):.*$")
 ABOUT_RE = re.compile(r"^about:.*$")
-RELATIONS = ("is", "about")
+RELATIONS = ("identity", "about")
 
 
 def text(eid: str, field: str) -> str:
@@ -139,7 +141,7 @@ def item(v: str) -> str:
 
 
 def new_lines(r: dict) -> list[str]:
-    rel = r.get("relation", "is")
+    rel = r.get("relation", "identity")
     if rel == "about":
         return ["about:", *(item(v) for v in r["about"])]
     lab, desc = text(r["wd"], "labels"), text(r["wd"], "descriptions")
@@ -157,7 +159,7 @@ def main(vault: str, apply: bool) -> None:
     changed = same = 0
     conflicts, missing, generated, bad = [], [], [], []
     for r in dec["pages"]:
-        rel = r.get("relation", "is")
+        rel = r.get("relation", "identity")
         about = r.get("about")
         if rel not in RELATIONS or (
             rel == "about" and not (isinstance(about, list) and about)
@@ -192,7 +194,7 @@ def main(vault: str, apply: bool) -> None:
         else:
             if r["method"] != "existing" and not drop:
                 cur = value(fm, "wd", "wd-about", "qid")
-                if rel == "is" and cur and r["wd"] and cur != r["wd"]:
+                if rel == "identity" and cur and r["wd"] and cur != r["wd"]:
                     conflicts.append(
                         f"{r['page']}: page has {cur}, decision says {r['wd']}"
                     )

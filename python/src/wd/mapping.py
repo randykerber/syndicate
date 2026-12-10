@@ -158,7 +158,7 @@ def main(vault: str) -> None:
     def row(r: dict) -> str:
         q = r["wd"]
         best = f"{link(q)} {esc(label(q))}" if q else "—"
-        rel = r.get("relation", "is")
+        rel = r.get("relation", "identity")
         if rel == "about":
             best = (
                 "about "

@@ -27,7 +27,7 @@ from pathlib import Path
 PROD = Path.home() / "d" / "prod" / "wd"
 VAULTS = Path.home() / "local" / "obsidian"
 FIELDS = {"wd", "relation", "about", "reviewed", "method", "comment"}
-RELATIONS = ("is", "about")
+RELATIONS = ("identity", "about")
 
 
 def main(vault: str, page: str, sets: list[str]) -> None:
