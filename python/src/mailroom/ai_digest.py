@@ -87,8 +87,7 @@ def collect(since: str | None = None) -> Path:
 
 FRONT = """---
 part-of: Mail System
-kind: derived/terminal
-generator: mailroom ai-digest publish
+generated-by: mailroom ai-digest publish
 run: {run}
 built_at: {built}
 ---
