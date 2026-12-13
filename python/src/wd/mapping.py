@@ -120,8 +120,10 @@ def link(q: str) -> str:
 def main(vault: str) -> None:
     dec = json.loads((PROD / f"decisions-{vault.lower()}.json").read_text())
     rows = dec["pages"]
-    # kind page name -> its class id, from the vocab pages' own decisions
-    kind_q = {r["page"]: r["wd"] for r in rows if r["kind"] == "Kind" and r["wd"]}
+    # kind page name -> its class id, from the vocab pages' own decisions.
+    # The metaclass page was "Kind" until 2026-12-13, then "Class".
+    meta = {"Class", "Kind"}
+    kind_q = {r["page"]: r["wd"] for r in rows if r["kind"] in meta and r["wd"]}
 
     def inst(r: dict) -> str:
         q = r["wd"]
@@ -136,7 +138,7 @@ def main(vault: str) -> None:
         names = ", ".join(label(c) for c in cls[:4]) + (" …" if len(cls) > 4 else "")
         flag = ""
         k = r["kind"]
-        if k in kind_q and k != "Kind" and not pre and cls:
+        if k in kind_q and k not in meta and not pre and cls:
             hit = reaches(cls, kind_q[k])
             if hit is False:
                 flag = f" ⚠ not under kind {k}"
