@@ -362,7 +362,15 @@ def main(vault: str) -> None:
             ),
             "",
         ]
-    tw = hops.twins(vault)
+    tw_all = hops.twins(vault)
+
+    # Class pages in both vaults' vocab/ share a wd on purpose: the vaults keep
+    # their class models in step (Randy, 2026-12-14). Listed apart, not as twins.
+    def is_class_pair(a: str, b: str) -> bool:
+        return a.startswith("vocab/") and b.startswith("vocab/")
+
+    cls = [t for t in tw_all if is_class_pair(t[1], t[3])]
+    tw = [t for t in tw_all if not is_class_pair(t[1], t[3])]
     ap = hops.about_pairs(vault)
     sn = hops.same_names(vault)
     twin_page = [
@@ -373,7 +381,7 @@ def main(vault: str) -> None:
         "",
         "# Cross-vault twins",
         "",
-        "Three tables: twins (the same thing in two vaults, by the `wd` property, whatever the names), pages here about a page there, and pages with the same name in another vault.",
+        "Four tables: twins (the same thing in two vaults, by the `wd` property, whatever the names), shared classes (class pages kept in step in both vaults), pages here about a page there, and pages with the same name in another vault.",
         "",
         "> [!warning] Generated page, do not edit",
         f"> Written by `{GEN} {vault}` from page frontmatter in all vaults. A twin is a page in another vault with the same `wd` property value.",
@@ -392,6 +400,17 @@ def main(vault: str) -> None:
             f"| [[{Path(a).stem}]] | {wdlink(q)} | {ov} | [{esc(Path(b).stem)}]({hops.hop_url(ov, b)}) "
             f"| {'✓' if hops.hop_url(ov, b) in sameas(root / a) else '**missing**'} |"
             for q, a, ov, b in tw
+        ),
+        "",
+        "## Shared classes",
+        "",
+        "Class pages in `vocab/` here and there with the same `wd` property. Kept in step on purpose, not merged (Randy, 2026-12-14).",
+        "",
+        "| Class here | `wd` property | Vault | Class there |",
+        "|---|---|---|---|",
+        *(
+            f"| [[{Path(a).stem}]] | {wdlink(q)} | {ov} | [{esc(Path(b).stem)}]({hops.hop_url(ov, b)}) |"
+            for q, a, ov, b in cls
         ),
         "",
         "## Pages here about a page there",
